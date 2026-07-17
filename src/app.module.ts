@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { BullModule } from '@nestjs/bullmq';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
@@ -11,6 +12,7 @@ import { CategoryModule } from './category/category.module';
 import { ProductModule } from './product/product.module';
 import { OrderModule } from './order/order.module';
 import { LoyaltyModule } from './loyalty/loyalty.module';
+import { NotificationModule } from './notification/notification.module';
 
 const optionalModules = [];
 if (process.env.ENABLE_CATEGORY === 'true') {
@@ -18,6 +20,17 @@ if (process.env.ENABLE_CATEGORY === 'true') {
 }
 if (process.env.ENABLE_LOYALTY === 'true') {
   optionalModules.push(LoyaltyModule);
+}
+if (process.env.ENABLE_NOTIFICATION === 'true') {
+  optionalModules.push(
+    BullModule.forRoot({
+      connection: {
+        host: process.env.REDIS_HOST || 'localhost',
+        port: process.env.REDIS_PORT ? parseInt(process.env.REDIS_PORT, 10) : 6379,
+      },
+    }),
+    NotificationModule,
+  );
 }
 
 @Module({
