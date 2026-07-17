@@ -9,6 +9,7 @@ import { AuthModule } from './auth/auth.module';
 import { UserModule } from './user/user.module';
 import { CategoryModule } from './category/category.module';
 import { ProductModule } from './product/product.module';
+import { OrderModule } from './order/order.module';
 
 const optionalModules = [];
 if (process.env.ENABLE_CATEGORY === 'true') {
@@ -23,6 +24,7 @@ if (process.env.ENABLE_CATEGORY === 'true') {
     AuthModule,
     UserModule,
     ProductModule,
+    OrderModule,
     ...optionalModules,
   ],
   controllers: [AppController],
