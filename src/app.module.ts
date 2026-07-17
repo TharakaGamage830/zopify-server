@@ -13,6 +13,7 @@ import { ProductModule } from './product/product.module';
 import { OrderModule } from './order/order.module';
 import { LoyaltyModule } from './loyalty/loyalty.module';
 import { NotificationModule } from './notification/notification.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 
 const optionalModules = [];
 if (process.env.ENABLE_CATEGORY === 'true') {
@@ -42,6 +43,7 @@ if (process.env.ENABLE_NOTIFICATION === 'true') {
     UserModule,
     ProductModule,
     OrderModule,
+    DashboardModule,
     ...optionalModules,
   ],
   controllers: [AppController],
