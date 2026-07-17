@@ -10,10 +10,14 @@ import { UserModule } from './user/user.module';
 import { CategoryModule } from './category/category.module';
 import { ProductModule } from './product/product.module';
 import { OrderModule } from './order/order.module';
+import { LoyaltyModule } from './loyalty/loyalty.module';
 
 const optionalModules = [];
 if (process.env.ENABLE_CATEGORY === 'true') {
   optionalModules.push(CategoryModule);
+}
+if (process.env.ENABLE_LOYALTY === 'true') {
+  optionalModules.push(LoyaltyModule);
 }
 
 @Module({
