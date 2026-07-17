@@ -30,6 +30,8 @@ async function bootstrap() {
     logger: ['error', 'warn'],
   });
 
+  app.enableCors();
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
