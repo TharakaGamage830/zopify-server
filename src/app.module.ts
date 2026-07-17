@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
@@ -6,6 +7,12 @@ import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { UserModule } from './user/user.module';
+import { CategoryModule } from './category/category.module';
+
+const optionalModules = [];
+if (process.env.ENABLE_CATEGORY === 'true') {
+  optionalModules.push(CategoryModule);
+}
 
 @Module({
   imports: [
@@ -14,6 +21,7 @@ import { UserModule } from './user/user.module';
     PrismaModule,
     AuthModule,
     UserModule,
+    ...optionalModules,
   ],
   controllers: [AppController],
   providers: [AppService],
