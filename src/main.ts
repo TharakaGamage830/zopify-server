@@ -1,15 +1,74 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
+import { PrismaService } from './prisma/prisma.service';
+import * as net from 'net';
+
+async function checkTcpConnection(host: string, port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = new net.Socket();
+    socket.setTimeout(1500);
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once('timeout', () => {
+      socket.destroy();
+      resolve(false);
+    });
+    socket.once('error', () => {
+      socket.destroy();
+      resolve(false);
+    });
+    socket.connect(port, host);
+  });
+}
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // Disables the verbose default Nest resolver/router logging
+  const app = await NestFactory.create(AppModule, {
+    logger: ['error', 'warn'],
+  });
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
       transform: true,
     }),
   );
-  await app.listen(process.env.PORT ?? 3000);
+
+  const port = process.env.PORT ?? 3000;
+  await app.listen(port);
+
+  console.log('\n==================================================');
+  console.log('🚀 Zopify Backend Server successfully started!');
+  console.log('==================================================');
+
+  // Verify PostgreSQL (Prisma)
+  try {
+    const prisma = app.get(PrismaService);
+    await prisma.$queryRaw`SELECT 1`;
+    console.log('💚 Database Connection: SUCCESS (Connected to PostgreSQL)');
+  } catch (error) {
+    console.log('💔 Database Connection: FAILED (Cannot query PostgreSQL)');
+  }
+
+  // Verify Redis if notifications are enabled
+  if (process.env.ENABLE_NOTIFICATION === 'true') {
+    const redisHost = process.env.REDIS_HOST || 'localhost';
+    const redisPort = process.env.REDIS_PORT ? parseInt(process.env.REDIS_PORT, 10) : 6379;
+    const isRedisConnected = await checkTcpConnection(redisHost, redisPort);
+    if (isRedisConnected) {
+      console.log(`💚 Redis Connection: SUCCESS (Connected to ${redisHost}:${redisPort})`);
+    } else {
+      console.log(`💔 Redis Connection: FAILED (Cannot connect to ${redisHost}:${redisPort})`);
+    }
+  } else {
+    console.log('⚙️  Redis Service: DISABLED (ENABLE_NOTIFICATION is false)');
+  }
+
+  console.log(`👉 Server running on: http://localhost:${port}`);
+  console.log(`👉 Health check link: http://localhost:${port}/health`);
+  console.log('==================================================\n');
 }
 bootstrap();
