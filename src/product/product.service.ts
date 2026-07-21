@@ -1,8 +1,9 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
-import { CreateProductDto } from './dto/create-product.dto';
-import { UpdateProductDto } from './dto/update-product.dto';
-import { QueryProductDto } from './dto/query-product.dto';
+import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { CreateProductDto } from './dto/create-product.dto.js';
+import { UpdateProductDto } from './dto/update-product.dto.js';
+import { QueryProductDto } from './dto/query-product.dto.js';
+import { R2StorageService } from '../common/storage/r2-storage.service.js';
 import { Prisma } from '@prisma/client';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -11,7 +12,12 @@ import * as crypto from 'crypto';
 
 @Injectable()
 export class ProductService {
-  constructor(private prisma: PrismaService) {}
+  private readonly logger = new Logger(ProductService.name);
+
+  constructor(
+    private prisma: PrismaService,
+    private r2Storage: R2StorageService,
+  ) {}
 
   async findAll(query: QueryProductDto, isAdminOrStaff: boolean) {
     const limit = query.limit ? Math.min(Math.max(parseInt(query.limit, 10), 1), 100) : 20;
@@ -183,35 +189,36 @@ export class ProductService {
       throw new BadRequestException('No file uploaded');
     }
 
-    const uniqueId = crypto.randomUUID();
-    const filename = `${uniqueId}.webp`;
-
-    const clientDestDir = 'd:/University/Zopify/client/public/product';
-    const adminDestDir = 'd:/University/Zopify/admin/public/product';
-    
-    // Ensure destination directories exist
-    if (!fs.existsSync(clientDestDir)) {
-      fs.mkdirSync(clientDestDir, { recursive: true });
-    }
-    if (!fs.existsSync(adminDestDir)) {
-      fs.mkdirSync(adminDestDir, { recursive: true });
-    }
-
-    const clientDest = path.join(clientDestDir, filename);
-    const adminDest = path.join(adminDestDir, filename);
-
     try {
       // Convert buffer to WebP using sharp
       const webpBuffer = await sharp(file.buffer)
         .webp({ quality: 85 })
         .toBuffer();
 
-      // Write to both directories
-      fs.writeFileSync(clientDest, webpBuffer);
-      fs.writeFileSync(adminDest, webpBuffer);
+      // If R2 is configured, upload to cloud storage
+      if (this.r2Storage.isConfigured()) {
+        this.logger.log('Uploading image to Cloudflare R2...');
+        const result = await this.r2Storage.upload(webpBuffer, 'product', 'image/webp');
+        return {
+          url: result.url,
+          originalName: file.originalname,
+          mimeType: 'image/webp',
+          sizeBytes: webpBuffer.length,
+        };
+      }
+
+      // Fallback: save locally for development
+      this.logger.warn('R2 not configured — falling back to local file storage (dev mode)');
+      const filename = `${crypto.randomUUID()}.webp`;
+      const uploadsDir = path.resolve(process.cwd(), 'uploads', 'product');
+      if (!fs.existsSync(uploadsDir)) {
+        fs.mkdirSync(uploadsDir, { recursive: true });
+      }
+      const dest = path.join(uploadsDir, filename);
+      fs.writeFileSync(dest, webpBuffer);
 
       return {
-        url: `/product/${filename}`,
+        url: `/uploads/product/${filename}`,
         originalName: file.originalname,
         mimeType: 'image/webp',
         sizeBytes: webpBuffer.length,
