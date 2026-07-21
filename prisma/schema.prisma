@@ -207,3 +207,16 @@ model CartItem {
   @@unique([cartId, productId])
   @@map("cart_items")
 }
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String?  @map("user_id") @db.Uuid
+  action     String   // e.g. "CREATE_PRODUCT", "UPDATE_ORDER_STATUS"
+  entityType String   @map("entity_type") // e.g. "Product", "Order", "User"
+  entityId   String?  @map("entity_id")
+  details    Json?
+  ipAddress  String?  @map("ip_address")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@map("audit_logs")
+}

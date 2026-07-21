@@ -21,6 +21,7 @@ import { PaymentsModule } from './payments/payments.module';
 import { CartModule } from './cart/cart.module';
 import { ShippingModule } from './shipping/shipping.module';
 import { SearchModule } from './common/search/search.module';
+import { AuditModule } from './common/audit/audit.module';
 import { FeatureFlagGuard } from './common/guards/feature-flag.guard';
 
 const optionalModules = [];
@@ -56,6 +57,7 @@ if (process.env.ENABLE_NOTIFICATION === 'true') {
     CartModule,
     ShippingModule,
     SearchModule,
+    AuditModule,
     ...optionalModules,
   ],
   controllers: [AppController],
