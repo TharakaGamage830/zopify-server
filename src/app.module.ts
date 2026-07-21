@@ -19,6 +19,7 @@ import { EmailModule } from './common/email/email.module';
 import { PaymentsModule } from './payments/payments.module';
 import { CartModule } from './cart/cart.module';
 import { ShippingModule } from './shipping/shipping.module';
+import { SearchModule } from './common/search/search.module';
 
 const optionalModules = [];
 if (process.env.ENABLE_CATEGORY === 'true') {
@@ -54,6 +55,7 @@ if (process.env.ENABLE_NOTIFICATION === 'true') {
     PaymentsModule,
     CartModule,
     ShippingModule,
+    SearchModule,
     ...optionalModules,
   ],
   controllers: [AppController],

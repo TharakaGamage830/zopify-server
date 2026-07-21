@@ -4,6 +4,7 @@ import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
 import { QueryProductDto } from './dto/query-product.dto.js';
 import { R2StorageService } from '../common/storage/r2-storage.service.js';
+import { MeiliService } from '../common/search/meili.service.js';
 import { Prisma } from '@prisma/client';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -17,6 +18,7 @@ export class ProductService {
   constructor(
     private prisma: PrismaService,
     private r2Storage: R2StorageService,
+    private meili: MeiliService,
   ) {}
 
   async findAll(query: QueryProductDto, isAdminOrStaff: boolean) {
@@ -26,6 +28,30 @@ export class ProductService {
     const where: Prisma.ProductWhereInput = {};
 
     // We no longer restrict by isActive = true here so customers can see inactive products as Sold Out
+
+    // Try Meilisearch first if search query is provided
+    if (query.search && this.meili.isEnabled) {
+      const meiliResult = await this.meili.search(query.search, {
+        categoryId: query.categoryId,
+        limit,
+        offset,
+      });
+
+      if (meiliResult) {
+        const itemIds = meiliResult.hits.map((h) => h.id);
+        const items = await this.prisma.product.findMany({
+          where: { id: { in: itemIds } },
+          orderBy: { createdAt: 'desc' },
+        });
+        return {
+          items,
+          total: meiliResult.totalHits,
+          limit,
+          offset,
+          source: 'meilisearch',
+        };
+      }
+    }
 
     if (query.categoryId) {
       where.categoryId = query.categoryId;
@@ -98,7 +124,7 @@ export class ProductService {
       throw new BadRequestException('Product slug must be unique');
     }
 
-    return this.prisma.product.create({
+    const created = await this.prisma.product.create({
       data: {
         name: dto.name,
         slug: dto.slug,
@@ -110,6 +136,9 @@ export class ProductService {
         categoryId: dto.categoryId || null,
       },
     });
+
+    await this.meili.syncProduct(created);
+    return created;
   }
 
   async update(id: string, dto: UpdateProductDto) {
@@ -149,10 +178,13 @@ export class ProductService {
       category: dto.categoryId === undefined ? undefined : (dto.categoryId ? { connect: { id: dto.categoryId } } : { disconnect: true }),
     };
 
-    return this.prisma.product.update({
+    const updated = await this.prisma.product.update({
       where: { id },
       data,
     });
+
+    await this.meili.syncProduct(updated);
+    return updated;
   }
 
   async remove(id: string) {
@@ -177,11 +209,12 @@ export class ProductService {
       return { success: true, message: 'Product has orders, deactivated instead of deleted' };
     }
 
-    await this.prisma.product.delete({
-      where: { id },
-    });
+      await this.prisma.product.delete({
+        where: { id },
+      });
 
-    return { success: true, message: 'Product deleted' };
+      await this.meili.deleteProduct(id);
+      return { success: true, message: 'Product deleted' };
   }
 
   async uploadImage(file: any) {
