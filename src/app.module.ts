@@ -17,6 +17,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { StorageModule } from './common/storage/storage.module';
 import { EmailModule } from './common/email/email.module';
 import { PaymentsModule } from './payments/payments.module';
+import { CartModule } from './cart/cart.module';
 
 const optionalModules = [];
 if (process.env.ENABLE_CATEGORY === 'true') {
@@ -50,6 +51,7 @@ if (process.env.ENABLE_NOTIFICATION === 'true') {
     OrderModule,
     DashboardModule,
     PaymentsModule,
+    CartModule,
     ...optionalModules,
   ],
   controllers: [AppController],

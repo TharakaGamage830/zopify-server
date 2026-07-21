@@ -97,6 +97,7 @@ model Product {
 
   category      Category? @relation(fields: [categoryId], references: [id])
   orderItems    OrderItem[]
+  cartItems     CartItem[]
 
   @@map("products")
 }
@@ -180,4 +181,29 @@ model Packages {
   updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at")
 
   @@map("packages")
+}
+
+model Cart {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String?    @unique @map("user_id") @db.Uuid
+  sessionId String?    @unique @map("session_id")
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @default(now()) @updatedAt @map("updated_at")
+
+  items     CartItem[]
+
+  @@map("carts")
+}
+
+model CartItem {
+  id        String  @id @default(uuid()) @db.Uuid
+  cartId    String  @map("cart_id") @db.Uuid
+  productId String  @map("product_id") @db.Uuid
+  quantity  Int
+
+  cart      Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@unique([cartId, productId])
+  @@map("cart_items")
 }
