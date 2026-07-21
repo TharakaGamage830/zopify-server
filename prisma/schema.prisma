@@ -108,6 +108,7 @@ model Order {
   totalAmount     Decimal     @db.Decimal(10, 2) @map("total_amount")
   shippingAddress Json        @map("shipping_address")
   paymentStatus   String      @default("unpaid") @map("payment_status")
+  paymentMethod   String      @default("cod") @map("payment_method")
   createdAt       DateTime    @default(now()) @map("created_at")
   updatedAt       DateTime    @default(now()) @updatedAt @map("updated_at")
 
