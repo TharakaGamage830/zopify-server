@@ -43,7 +43,7 @@ export class NotificationService {
       await this.notificationsQueue.add('send-email', {
         userId: payload.id,
         type: 'WELCOME',
-        message: `Welcome to Zonify, ${payload.fullName}! Thank you for registering.`,
+        message: `Welcome to Zopify, ${payload.fullName}! Thank you for registering.`,
       });
     } catch (e) {
       console.error('Error queueing welcome notification:', e);
@@ -56,7 +56,9 @@ export class NotificationService {
       await this.notificationsQueue.add('send-email', {
         userId: payload.userId,
         type: 'ORDER_CONFIRMATION',
-        message: `Your order #${payload.orderId} has been placed successfully. Total amount: $${payload.totalAmount}`,
+        orderId: payload.orderId,
+        totalAmount: payload.totalAmount,
+        message: `Your order #${payload.orderId.substring(0, 8).toUpperCase()} has been placed successfully. Total: Rs. ${payload.totalAmount}`,
       });
     } catch (e) {
       console.error('Error queueing order confirmation notification:', e);
@@ -69,6 +71,7 @@ export class NotificationService {
       await this.notificationsQueue.add('send-email', {
         userId: payload.user.id,
         type: 'PASSWORD_RESET',
+        resetToken: payload.token,
         message: `You requested a password reset. Use this token to reset your password: ${payload.token}. It expires in 15 minutes.`,
       });
     } catch (e) {

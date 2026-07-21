@@ -15,6 +15,7 @@ import { LoyaltyModule } from './loyalty/loyalty.module';
 import { NotificationModule } from './notification/notification.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { StorageModule } from './common/storage/storage.module';
+import { EmailModule } from './common/email/email.module';
 
 const optionalModules = [];
 if (process.env.ENABLE_CATEGORY === 'true') {
@@ -41,6 +42,7 @@ if (process.env.ENABLE_NOTIFICATION === 'true') {
     EventEmitterModule.forRoot(),
     PrismaModule,
     StorageModule,
+    EmailModule,
     AuthModule,
     UserModule,
     ProductModule,
