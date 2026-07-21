@@ -29,6 +29,7 @@ model User {
   fullName     String        @map("full_name")
   role         UserRole      @default(customer)
   isActive     Boolean       @default(true) @map("is_active")
+  avatarUrl    String?       @map("avatar_url")
   createdAt    DateTime      @default(now()) @map("created_at")
   updatedAt    DateTime      @default(now()) @updatedAt @map("updated_at")
   
@@ -167,4 +168,15 @@ model LoyaltyTransaction {
   order            Order?         @relation(fields: [orderId], references: [id])
 
   @@map("loyalty_transactions")
+}
+
+model Packages {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  price       Int
+  products    Json      @default("[]") // Stored as a JSON array of strings
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  @@map("packages")
 }

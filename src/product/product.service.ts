@@ -4,6 +4,10 @@ import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { QueryProductDto } from './dto/query-product.dto';
 import { Prisma } from '@prisma/client';
+import * as fs from 'fs';
+import * as path from 'path';
+import sharp from 'sharp';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class ProductService {
@@ -15,9 +19,7 @@ export class ProductService {
 
     const where: Prisma.ProductWhereInput = {};
 
-    if (!isAdminOrStaff) {
-      where.isActive = true;
-    }
+    // We no longer restrict by isActive = true here so customers can see inactive products as Sold Out
 
     if (query.categoryId) {
       where.categoryId = query.categoryId;
@@ -68,9 +70,7 @@ export class ProductService {
       throw new NotFoundException('Product not found');
     }
 
-    if (!product.isActive && !isAdminOrStaff) {
-      throw new NotFoundException('Product not found');
-    }
+    // We no longer restrict by isActive = true here so customers can view detail of inactive products (which show as Sold Out)
 
     return product;
   }
@@ -176,5 +176,48 @@ export class ProductService {
     });
 
     return { success: true, message: 'Product deleted' };
+  }
+
+  async uploadImage(file: any) {
+    if (!file) {
+      throw new BadRequestException('No file uploaded');
+    }
+
+    const uniqueId = crypto.randomUUID();
+    const filename = `${uniqueId}.webp`;
+
+    const clientDestDir = 'd:/University/Zopify/client/public/product';
+    const adminDestDir = 'd:/University/Zopify/admin/public/product';
+    
+    // Ensure destination directories exist
+    if (!fs.existsSync(clientDestDir)) {
+      fs.mkdirSync(clientDestDir, { recursive: true });
+    }
+    if (!fs.existsSync(adminDestDir)) {
+      fs.mkdirSync(adminDestDir, { recursive: true });
+    }
+
+    const clientDest = path.join(clientDestDir, filename);
+    const adminDest = path.join(adminDestDir, filename);
+
+    try {
+      // Convert buffer to WebP using sharp
+      const webpBuffer = await sharp(file.buffer)
+        .webp({ quality: 85 })
+        .toBuffer();
+
+      // Write to both directories
+      fs.writeFileSync(clientDest, webpBuffer);
+      fs.writeFileSync(adminDest, webpBuffer);
+
+      return {
+        url: `/product/${filename}`,
+        originalName: file.originalname,
+        mimeType: 'image/webp',
+        sizeBytes: webpBuffer.length,
+      };
+    } catch (error) {
+      throw new BadRequestException(`Failed to process image: ${error.message}`);
+    }
   }
 }

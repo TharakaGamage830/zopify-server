@@ -49,5 +49,5 @@ if (process.env.ENABLE_NOTIFICATION === 'true') {
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule {}
+export class AppModule { }
 
