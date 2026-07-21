@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { BullModule } from '@nestjs/bullmq';
@@ -20,11 +21,9 @@ import { PaymentsModule } from './payments/payments.module';
 import { CartModule } from './cart/cart.module';
 import { ShippingModule } from './shipping/shipping.module';
 import { SearchModule } from './common/search/search.module';
+import { FeatureFlagGuard } from './common/guards/feature-flag.guard';
 
 const optionalModules = [];
-if (process.env.ENABLE_CATEGORY === 'true') {
-  optionalModules.push(CategoryModule);
-}
 if (process.env.ENABLE_LOYALTY === 'true') {
   optionalModules.push(LoyaltyModule);
 }
@@ -49,6 +48,7 @@ if (process.env.ENABLE_NOTIFICATION === 'true') {
     EmailModule,
     AuthModule,
     UserModule,
+    CategoryModule,
     ProductModule,
     OrderModule,
     DashboardModule,
@@ -59,7 +59,13 @@ if (process.env.ENABLE_NOTIFICATION === 'true') {
     ...optionalModules,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: FeatureFlagGuard,
+    },
+  ],
 })
 export class AppModule { }
 
