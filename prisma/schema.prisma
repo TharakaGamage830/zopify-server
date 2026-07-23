@@ -25,8 +25,10 @@ enum OrderStatus {
 model User {
   id           String        @id @default(uuid()) @db.Uuid
   email        String        @unique
-  passwordHash String        @map("password_hash")
+  passwordHash String?       @map("password_hash")
   fullName     String        @map("full_name")
+  googleId     String?       @unique @map("google_id")
+  phoneNumber  String?       @map("phone_number")
   role         UserRole      @default(customer)
   isActive     Boolean       @default(true) @map("is_active")
   avatarUrl    String?       @map("avatar_url")
@@ -74,6 +76,7 @@ model Category {
   parentId String?   @map("parent_id") @db.Uuid
   name     String
   slug     String    @unique
+  imageUrl String?   @map("image_url")
   
   parent   Category? @relation("CategoryToCategory", fields: [parentId], references: [id])
   children Category[] @relation("CategoryToCategory")
@@ -220,3 +223,30 @@ model AuditLog {
 
   @@map("audit_logs")
 }
+
+model Otp {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String
+  code      String
+  type      String   // "REGISTER" or "FORGOT_PASSWORD"
+  payload   Json?    // Stores temp payload if needed
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("otps")
+}
+
+model ImageHash {
+  id           String   @id @default(uuid()) @db.Uuid
+  sha256       String   @unique
+  storageKey   String   @map("storage_key")
+  url          String
+  thumbnailUrl String?  @map("thumbnail_url")
+  refCount     Int      @default(1) @map("ref_count")
+  sizeBytes    Int      @map("size_bytes")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("image_hashes")
+}
+
+

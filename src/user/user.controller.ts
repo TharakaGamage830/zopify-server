@@ -1,16 +1,41 @@
-import { Controller, Get, Patch, Post, Delete, Body, Param, Query, UseGuards, UseInterceptors, UploadedFile } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Patch,
+  Post,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  UseInterceptors,
+  UploadedFile,
+  BadRequestException,
+} from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
-import { Roles } from '../auth/decorators/roles.decorator';
-import { GetUser } from '../auth/decorators/get-user.decorator';
-import { UserService } from './user.service';
-import { UpdateProfileDto } from './dto/update-profile.dto';
-import { CreateAddressDto } from './dto/create-address.dto';
-import { UpdateAddressDto } from './dto/update-address.dto';
-import { CreateUserDto } from './dto/create-user.dto';
-import { UpdateUserDto } from './dto/update-user.dto';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { RolesGuard } from '../auth/guards/roles.guard.js';
+import { Roles } from '../auth/decorators/roles.decorator.js';
+import { GetUser } from '../auth/decorators/get-user.decorator.js';
+import { UserService } from './user.service.js';
+import { UpdateProfileDto } from './dto/update-profile.dto.js';
+import { CreateAddressDto } from './dto/create-address.dto.js';
+import { UpdateAddressDto } from './dto/update-address.dto.js';
+import { CreateUserDto } from './dto/create-user.dto.js';
+import { UpdateUserDto } from './dto/update-user.dto.js';
 import { UserRole } from '@prisma/client';
+
+const imageFileFilter = (req: any, file: any, callback: any) => {
+  if (!file.mimetype.match(/^image\/(jpeg|jpg|png|webp|gif|avif|tiff)$/i)) {
+    return callback(
+      new BadRequestException(
+        'Invalid file type. Only image files (JPG, PNG, WEBP, GIF, AVIF, TIFF) are allowed.',
+      ),
+      false,
+    );
+  }
+  callback(null, true);
+};
 
 @Controller('api/v1/users')
 @UseGuards(JwtAuthGuard)
@@ -58,9 +83,14 @@ export class UserController {
 
   @Post('avatar')
   @UseGuards(JwtAuthGuard)
-  @UseInterceptors(FileInterceptor('file'))
-  uploadAvatar(@UploadedFile() file: any) {
-    return this.userService.uploadAvatar(file);
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
+      fileFilter: imageFileFilter,
+    }),
+  )
+  uploadAvatar(@GetUser('id') userId: string, @UploadedFile() file: any) {
+    return this.userService.uploadAvatar(userId, file);
   }
 
   // --- Admin/Staff User Management Endpoints ---

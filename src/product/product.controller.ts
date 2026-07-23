@@ -1,14 +1,39 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, UseInterceptors, UploadedFile } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  UseInterceptors,
+  UploadedFile,
+  BadRequestException,
+} from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
-import { Roles } from '../auth/decorators/roles.decorator';
-import { GetUser } from '../auth/decorators/get-user.decorator';
-import { ProductService } from './product.service';
-import { CreateProductDto } from './dto/create-product.dto';
-import { UpdateProductDto } from './dto/update-product.dto';
-import { QueryProductDto } from './dto/query-product.dto';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard.js';
+import { RolesGuard } from '../auth/guards/roles.guard.js';
+import { Roles } from '../auth/decorators/roles.decorator.js';
+import { GetUser } from '../auth/decorators/get-user.decorator.js';
+import { ProductService } from './product.service.js';
+import { CreateProductDto } from './dto/create-product.dto.js';
+import { UpdateProductDto } from './dto/update-product.dto.js';
+import { QueryProductDto } from './dto/query-product.dto.js';
+
+const imageFileFilter = (req: any, file: any, callback: any) => {
+  if (!file.mimetype.match(/^image\/(jpeg|jpg|png|webp|gif|avif|tiff)$/i)) {
+    return callback(
+      new BadRequestException(
+        'Invalid file type. Only image files (JPG, PNG, WEBP, GIF, AVIF, TIFF) are allowed.',
+      ),
+      false,
+    );
+  }
+  callback(null, true);
+};
 
 @Controller('api/v1/products')
 export class ProductController {
@@ -38,9 +63,17 @@ export class ProductController {
   @Post('upload')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('admin', 'staff')
-  @UseInterceptors(FileInterceptor('file'))
-  uploadFile(@UploadedFile() file: any) {
-    return this.productService.uploadImage(file);
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
+      fileFilter: imageFileFilter,
+    }),
+  )
+  uploadFile(
+    @UploadedFile() file: any,
+    @Query('slug') productSlug?: string,
+  ) {
+    return this.productService.uploadImage(file, productSlug);
   }
 
   @Patch(':id')

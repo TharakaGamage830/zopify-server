@@ -1,20 +1,20 @@
 import { Injectable, NotFoundException, ForbiddenException, ConflictException, BadRequestException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
-import { UpdateProfileDto } from './dto/update-profile.dto';
-import { CreateAddressDto } from './dto/create-address.dto';
-import { UpdateAddressDto } from './dto/update-address.dto';
-import { CreateUserDto } from './dto/create-user.dto';
-import { UpdateUserDto } from './dto/update-user.dto';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { UpdateProfileDto } from './dto/update-profile.dto.js';
+import { CreateAddressDto } from './dto/create-address.dto.js';
+import { UpdateAddressDto } from './dto/update-address.dto.js';
+import { CreateUserDto } from './dto/create-user.dto.js';
+import { UpdateUserDto } from './dto/update-user.dto.js';
+import { UploadService } from '../common/storage/upload.service.js';
 import { UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import * as fs from 'fs';
-import * as path from 'path';
-import sharp from 'sharp';
-import * as crypto from 'crypto';
 
 @Injectable()
 export class UserService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private uploadService: UploadService,
+  ) {}
 
   async getProfile(userId: string) {
     const user = await this.prisma.user.findUnique({
@@ -61,18 +61,26 @@ export class UserService {
     }
 
     if (dto.avatarUrl !== undefined) {
+      // Clean up old avatar if updated
+      if (user.avatarUrl && user.avatarUrl !== dto.avatarUrl) {
+        await this.uploadService.deleteStorageObject(user.avatarUrl);
+      }
       updateData.avatarUrl = dto.avatarUrl;
     }
 
     if (dto.newPassword !== undefined) {
-      if (!dto.currentPassword) {
-        throw new ForbiddenException('Current password is required to change password');
+      if (!user.passwordHash) {
+        updateData.passwordHash = await bcrypt.hash(dto.newPassword, 10);
+      } else {
+        if (!dto.currentPassword) {
+          throw new ForbiddenException('Current password is required to change password');
+        }
+        const matches = await bcrypt.compare(dto.currentPassword, user.passwordHash);
+        if (!matches) {
+          throw new ForbiddenException('Invalid current password');
+        }
+        updateData.passwordHash = await bcrypt.hash(dto.newPassword, 10);
       }
-      const matches = await bcrypt.compare(dto.currentPassword, user.passwordHash);
-      if (!matches) {
-        throw new ForbiddenException('Invalid current password');
-      }
-      updateData.passwordHash = await bcrypt.hash(dto.newPassword, 10);
     }
 
     return this.prisma.user.update({
@@ -106,7 +114,6 @@ export class UserService {
         });
       }
 
-      // Check if this is the user's first address, if so, make it default anyway
       const count = await tx.address.count({ where: { userId } });
       const isDefault = count === 0 ? true : !!dto.isDefault;
 
@@ -174,7 +181,6 @@ export class UserService {
       where: { id: addressId },
     });
 
-    // If we deleted the default address, make another one default
     if (address.isDefault) {
       const nextAddress = await this.prisma.address.findFirst({
         where: { userId },
@@ -311,57 +317,14 @@ export class UserService {
       throw new NotFoundException('User not found');
     }
 
-    // Prevent deleting a user with existing orders
-    const ordersCount = await this.prisma.order.count({
-      where: { userId: id },
+    await this.prisma.user.update({
+      where: { id },
+      data: { isActive: false },
     });
-    if (ordersCount > 0) {
-      throw new ConflictException('Cannot delete user with associated orders. Deactivate them instead.');
-    }
-
-    // Prisma relation cascades will handle refreshTokens, addresses, notifications, and loyalty accounts
-    await this.prisma.user.delete({ where: { id } });
-    return { success: true, message: 'User deleted successfully' };
+    return { success: true, message: 'User account deactivated (soft deleted)' };
   }
 
-  async uploadAvatar(file: any) {
-    if (!file) {
-      throw new BadRequestException('No file uploaded');
-    }
-
-    const uniqueId = crypto.randomUUID();
-    const filename = `${uniqueId}.webp`;
-
-    const clientDestDir = 'd:/University/Zopify/client/public/avatar';
-    const adminDestDir = 'd:/University/Zopify/admin/public/avatar';
-
-    // Ensure destination directories exist
-    if (!fs.existsSync(clientDestDir)) {
-      fs.mkdirSync(clientDestDir, { recursive: true });
-    }
-    if (!fs.existsSync(adminDestDir)) {
-      fs.mkdirSync(adminDestDir, { recursive: true });
-    }
-
-    const clientDest = path.join(clientDestDir, filename);
-    const adminDest = path.join(adminDestDir, filename);
-
-    try {
-      // Convert buffer to WebP using sharp (resize to a neat square avatar e.g. 200x200)
-      const webpBuffer = await sharp(file.buffer)
-        .resize(200, 200, { fit: 'cover' })
-        .webp({ quality: 80 })
-        .toBuffer();
-
-      // Write to both directories
-      fs.writeFileSync(clientDest, webpBuffer);
-      fs.writeFileSync(adminDest, webpBuffer);
-
-      return {
-        url: `/avatar/${filename}`,
-      };
-    } catch (error) {
-      throw new BadRequestException(`Failed to process avatar: ${error.message}`);
-    }
+  async uploadAvatar(userId: string, file: any) {
+    return this.uploadService.uploadAvatar(file, userId);
   }
 }

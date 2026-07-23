@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { BullModule } from '@nestjs/bullmq';
+import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
@@ -22,6 +23,7 @@ import { CartModule } from './cart/cart.module';
 import { ShippingModule } from './shipping/shipping.module';
 import { SearchModule } from './common/search/search.module';
 import { AuditModule } from './common/audit/audit.module';
+import { ContactModule } from './contact/contact.module';
 import { FeatureFlagGuard } from './common/guards/feature-flag.guard';
 
 const optionalModules = [];
@@ -44,6 +46,7 @@ if (process.env.ENABLE_NOTIFICATION === 'true') {
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     EventEmitterModule.forRoot(),
+    ScheduleModule.forRoot(),
     PrismaModule,
     StorageModule,
     EmailModule,
@@ -58,8 +61,10 @@ if (process.env.ENABLE_NOTIFICATION === 'true') {
     ShippingModule,
     SearchModule,
     AuditModule,
+    ContactModule,
     ...optionalModules,
   ],
+
   controllers: [AppController],
   providers: [
     AppService,

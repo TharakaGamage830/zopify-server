@@ -1,11 +1,15 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
-import { CreateCategoryDto } from './dto/create-category.dto';
-import { UpdateCategoryDto } from './dto/update-category.dto';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { CreateCategoryDto } from './dto/create-category.dto.js';
+import { UpdateCategoryDto } from './dto/update-category.dto.js';
+import { UploadService } from '../common/storage/upload.service.js';
 
 @Injectable()
 export class CategoryService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private uploadService: UploadService,
+  ) {}
 
   async getCategories() {
     return this.prisma.category.findMany();
@@ -54,6 +58,7 @@ export class CategoryService {
         name: dto.name,
         slug: dto.slug,
         parentId: dto.parentId || null,
+        imageUrl: dto.imageUrl || null,
       },
     });
   }
@@ -87,12 +92,18 @@ export class CategoryService {
       }
     }
 
+    // Clean up old category image if replaced
+    if (dto.imageUrl !== undefined && category.imageUrl && category.imageUrl !== dto.imageUrl) {
+      await this.uploadService.deleteStorageObject(category.imageUrl);
+    }
+
     return this.prisma.category.update({
       where: { id },
       data: {
         name: dto.name,
         slug: dto.slug,
         parentId: dto.parentId === undefined ? undefined : (dto.parentId || null),
+        imageUrl: dto.imageUrl === undefined ? undefined : (dto.imageUrl || null),
       },
     });
   }
@@ -103,6 +114,10 @@ export class CategoryService {
     });
     if (!category) {
       throw new NotFoundException('Category not found');
+    }
+
+    if (category.imageUrl) {
+      await this.uploadService.deleteStorageObject(category.imageUrl);
     }
 
     // Set children's parentId to null first
@@ -122,5 +137,28 @@ export class CategoryService {
     });
 
     return { success: true };
+  }
+
+  async uploadImage(id: string, file: any) {
+    const category = await this.prisma.category.findUnique({ where: { id } });
+    if (!category) {
+      throw new NotFoundException('Category not found');
+    }
+
+    const uploadRes = await this.uploadService.uploadCategoryImage(file, category.slug);
+
+    if (category.imageUrl) {
+      await this.uploadService.deleteStorageObject(category.imageUrl);
+    }
+
+    const updated = await this.prisma.category.update({
+      where: { id },
+      data: { imageUrl: uploadRes.url },
+    });
+
+    return {
+      category: updated,
+      upload: uploadRes,
+    };
   }
 }

@@ -1,8 +1,11 @@
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { PrismaService } from './prisma/prisma.service';
+import cookieParser from 'cookie-parser';
 import * as net from 'net';
+import * as path from 'path';
 
 async function checkTcpConnection(host: string, port: number): Promise<boolean> {
   return new Promise((resolve) => {
@@ -26,11 +29,20 @@ async function checkTcpConnection(host: string, port: number): Promise<boolean> 
 
 async function bootstrap() {
   // Disables the verbose default Nest resolver/router logging
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: ['error', 'warn'],
   });
 
-  app.enableCors();
+  app.use(cookieParser());
+  app.enableCors({
+    origin: process.env.FRONTEND_URL || true,
+    credentials: true,
+  });
+
+
+  // Serve static upload directory for product images and avatars
+  const uploadsDir = path.resolve(process.cwd(), 'uploads');
+  app.useStaticAssets(uploadsDir, { prefix: '/uploads' });
 
   app.useGlobalPipes(
     new ValidationPipe({

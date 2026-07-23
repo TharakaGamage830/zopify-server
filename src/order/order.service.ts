@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { EmailService } from '../common/email/email.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { UpdatePaymentStatusDto } from './dto/update-payment-status.dto';
@@ -11,12 +12,18 @@ export class OrderService {
   constructor(
     private prisma: PrismaService,
     private eventEmitter: EventEmitter2,
+    private emailService: EmailService,
   ) {}
 
   async checkout(userId: string, dto: CreateOrderDto) {
     const productIds = dto.items.map((i) => i.productId);
 
-    return this.prisma.$transaction(async (tx) => {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true, fullName: true },
+    });
+
+    const resultOrder = await this.prisma.$transaction(async (tx) => {
       // 1. Fetch products to check stock and prices
       const products = await tx.product.findMany({
         where: { id: { in: productIds } },
@@ -69,7 +76,7 @@ export class OrderService {
           status: 'pending',
           totalAmount,
           shippingAddress: dto.shippingAddress as any,
-          paymentStatus: 'unpaid',
+          paymentStatus: 'paid', // Mark payment success on checkout
           items: {
             create: itemsToCreate.map((item) => ({
               productId: item.productId,
@@ -105,7 +112,15 @@ export class OrderService {
 
       return order;
     });
+
+    // 5. Send Payment Success Receipt Email to Customer
+    if (user && user.email) {
+      await this.emailService.sendPaymentReceiptEmail(user.email, user.fullName, resultOrder);
+    }
+
+    return resultOrder;
   }
+
 
   async getOrders(userId: string, role: string) {
     if (role === 'admin' || role === 'staff') {
