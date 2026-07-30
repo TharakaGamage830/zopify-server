@@ -37,18 +37,9 @@ export class StorageModule implements OnModuleInit {
     if (isR2Connected) {
       this.logger.log('🟢 Storage System Initialized: Cloudflare R2 storage is ACTIVE and verified');
     } else {
-      if (isProd) {
-        this.logger.error(
-          '🔴 CRITICAL ERROR: Cloudflare R2 storage verification failed in PRODUCTION mode! Server startup aborted.',
-        );
-        throw new Error(
-          'Cloudflare R2 storage is required in production environment (NODE_ENV=production). Local fallback is disallowed.',
-        );
-      } else {
-        this.logger.warn(
-          '🟡 STORAGE WARNING: Cloudflare R2 is not configured or unreachable. Falling back to local disk storage (server/uploads) for DEVELOPMENT mode.',
-        );
-      }
+      this.logger.warn(
+        '🟡 STORAGE WARNING: Cloudflare R2 is not configured or unreachable. Falling back to local disk storage (uploads/).',
+      );
     }
   }
 }
