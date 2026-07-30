@@ -6,6 +6,7 @@ import { PrismaService } from './prisma/prisma.service';
 import cookieParser from 'cookie-parser';
 import * as net from 'net';
 import * as path from 'path';
+import * as fs from 'fs';
 
 async function checkTcpConnection(host: string, port: number): Promise<boolean> {
   return new Promise((resolve) => {
@@ -33,15 +34,35 @@ async function bootstrap() {
     logger: ['error', 'warn'],
   });
 
+  app.set('trust proxy', true);
   app.use(cookieParser());
+
+  const allowedOrigins = process.env.FRONTEND_URL
+    ? process.env.FRONTEND_URL.split(',').map((url) => url.trim())
+    : ['http://localhost:3000', 'http://localhost:3001', 'http://localhost:4000'];
+
   app.enableCors({
-    origin: process.env.FRONTEND_URL || true,
+    origin: (origin, callback) => {
+      if (
+        !origin ||
+        allowedOrigins.includes(origin) ||
+        allowedOrigins.includes('*') ||
+        /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)
+      ) {
+        callback(null, true);
+      } else {
+        callback(null, false);
+      }
+    },
     credentials: true,
   });
 
 
   // Serve static upload directory for product images and avatars
   const uploadsDir = path.resolve(process.cwd(), 'uploads');
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+  }
   app.useStaticAssets(uploadsDir, { prefix: '/uploads' });
 
   app.useGlobalPipes(

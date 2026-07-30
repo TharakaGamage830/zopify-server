@@ -10,12 +10,14 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { GetUser } from '../auth/decorators/get-user.decorator.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PayHereAdapter } from './payhere.adapter.js';
 import { ConfigService } from '@nestjs/config';
 
+@Throttle({ default: { limit: 10, ttl: 60000 } })
 @Controller('api/v1/payments')
 export class PaymentsController {
   private readonly logger = new Logger(PaymentsController.name);

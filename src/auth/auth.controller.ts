@@ -1,4 +1,5 @@
 import { Controller, Get, Post, Body, HttpCode, HttpStatus, UseGuards, Req, Res } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { AuthGuard } from '@nestjs/passport';
 import type { Response } from 'express';
 import { ConfigService } from '@nestjs/config';
@@ -11,12 +12,13 @@ import { RefreshDto } from './dto/refresh.dto';
 import { PasswordResetRequestDto } from './dto/password-reset-request.dto';
 import { PasswordResetDto } from './dto/password-reset.dto';
 
+@Throttle({ default: { limit: 10, ttl: 60000 } })
 @Controller('api/v1/auth')
 export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly configService: ConfigService,
-  ) {}
+  ) { }
 
   @Get('google')
   @UseGuards(AuthGuard('google'))
@@ -31,7 +33,9 @@ export class AuthController {
     const tokens = await this.authService.findOrCreateGoogleUser(googleProfile);
 
     const isProd = process.env.NODE_ENV === 'production';
-    const frontendUrl = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3001';
+    const rawFrontendUrl = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:4000';
+    const origins = rawFrontendUrl.split(',').map((u) => u.trim());
+    const targetUrl = origins.find((u) => u.includes(':4000')) || origins[0] || 'http://localhost:4000';
 
     // Issue session via httpOnly cookies
     res.cookie('token', tokens.accessToken, {
@@ -50,7 +54,7 @@ export class AuthController {
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
-    return res.redirect(frontendUrl);
+    return res.redirect(targetUrl);
   }
 
   @Get('me')

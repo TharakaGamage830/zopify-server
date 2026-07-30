@@ -24,6 +24,17 @@ import { ShippingModule } from './shipping/shipping.module';
 import { SearchModule } from './common/search/search.module';
 import { AuditModule } from './common/audit/audit.module';
 import { ContactModule } from './contact/contact.module';
+import { PackageModule } from './package/package.module';
+import { BannerModule } from './banner/banner.module';
+import { InventoryModule } from './inventory/inventory.module';
+import { VariantModule } from './variant/variant.module';
+import { TaxModule } from './tax/tax.module';
+import { CouponModule } from './coupon/coupon.module';
+import { ReviewModule } from './review/review.module';
+import { FavoriteModule } from './favorite/favorite.module';
+import { RefundModule } from './refund/refund.module';
+import { CmsModule } from './cms/cms.module';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { FeatureFlagGuard } from './common/guards/feature-flag.guard';
 
 const optionalModules = [];
@@ -47,6 +58,10 @@ if (process.env.ENABLE_NOTIFICATION === 'true') {
     ConfigModule.forRoot({ isGlobal: true }),
     EventEmitterModule.forRoot(),
     ScheduleModule.forRoot(),
+    ThrottlerModule.forRoot([{
+      ttl: 60000,
+      limit: 100,
+    }]),
     PrismaModule,
     StorageModule,
     EmailModule,
@@ -62,6 +77,16 @@ if (process.env.ENABLE_NOTIFICATION === 'true') {
     SearchModule,
     AuditModule,
     ContactModule,
+    PackageModule,
+    BannerModule,
+    InventoryModule,
+    VariantModule,
+    TaxModule,
+    CouponModule,
+    ReviewModule,
+    FavoriteModule,
+    RefundModule,
+    CmsModule,
     ...optionalModules,
   ],
 
@@ -71,6 +96,10 @@ if (process.env.ENABLE_NOTIFICATION === 'true') {
     {
       provide: APP_GUARD,
       useClass: FeatureFlagGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
     },
   ],
 })

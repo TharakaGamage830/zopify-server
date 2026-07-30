@@ -1,4 +1,5 @@
 import { Controller, Post, Body, BadRequestException } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { EmailService } from '../common/email/email.service';
 
 export class ContactFormDto {
@@ -8,6 +9,7 @@ export class ContactFormDto {
   message: string;
 }
 
+@Throttle({ default: { limit: 5, ttl: 60000 } })
 @Controller('api/v1/contact')
 export class ContactController {
   constructor(private readonly emailService: EmailService) {}
