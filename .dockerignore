@@ -1,0 +1,16 @@
+node_modules
+dist
+.git
+.gitignore
+.github
+.env
+.env.*
+README.md
+Dockerfile
+docker-compose.yml
+uploads
+coverage
+*.log
+*.tsbuildinfo
+k8s
+test
