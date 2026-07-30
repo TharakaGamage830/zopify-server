@@ -1,11 +1,81 @@
 import { PrismaClient, UserRole } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log('Seeding Zopify database...');
 
-  // 1. Create Default Categories
+  // 1. Create Default Seed Users (Admins, Staff & Customers)
+  const defaultPasswordHash = await bcrypt.hash('password123', 10);
+
+  const adminUser = await prisma.user.upsert({
+    where: { email: 'admin@zopify.com' },
+    update: {
+      passwordHash: defaultPasswordHash,
+      role: 'super_admin' as UserRole,
+      isActive: true,
+    },
+    create: {
+      email: 'admin@zopify.com',
+      fullName: 'System Super Admin',
+      passwordHash: defaultPasswordHash,
+      role: 'super_admin' as UserRole,
+      isActive: true,
+    },
+  });
+
+  const catalogManager = await prisma.user.upsert({
+    where: { email: 'catalog@zopify.com' },
+    update: {
+      passwordHash: defaultPasswordHash,
+      role: 'catalog_manager' as UserRole,
+      isActive: true,
+    },
+    create: {
+      email: 'catalog@zopify.com',
+      fullName: 'Catalog Manager',
+      passwordHash: defaultPasswordHash,
+      role: 'catalog_manager' as UserRole,
+      isActive: true,
+    },
+  });
+
+  const supportAgent = await prisma.user.upsert({
+    where: { email: 'support@zopify.com' },
+    update: {
+      passwordHash: defaultPasswordHash,
+      role: 'support_agent' as UserRole,
+      isActive: true,
+    },
+    create: {
+      email: 'support@zopify.com',
+      fullName: 'Support Agent',
+      passwordHash: defaultPasswordHash,
+      role: 'support_agent' as UserRole,
+      isActive: true,
+    },
+  });
+
+  const demoCustomer = await prisma.user.upsert({
+    where: { email: 'customer@zopify.com' },
+    update: {
+      passwordHash: defaultPasswordHash,
+      role: 'customer' as UserRole,
+      isActive: true,
+    },
+    create: {
+      email: 'customer@zopify.com',
+      fullName: 'John Doe',
+      passwordHash: defaultPasswordHash,
+      role: 'customer' as UserRole,
+      isActive: true,
+    },
+  });
+
+  console.log(`Seeded users: Admin (${adminUser.email}), Catalog (${catalogManager.email}), Support (${supportAgent.email}), Customer (${demoCustomer.email})`);
+
+  // 2. Create Default Categories
   const categoryCables = await prisma.category.upsert({
     where: { slug: 'cables' },
     update: {},
@@ -33,7 +103,7 @@ async function main() {
     },
   });
 
-  // 2. Create Sample Products
+  // 3. Create Sample Products
   const prod1 = await prisma.product.upsert({
     where: { slug: 'mechanical-keyboard-pro' },
     update: {},
@@ -82,7 +152,7 @@ async function main() {
     },
   });
 
-  // 3. Create Sample Banner
+  // 4. Create Sample Banner
   await prisma.banner.create({
     data: {
       title: 'Upgrade Your Developer Workstation with 20% Off',
@@ -94,7 +164,7 @@ async function main() {
     },
   });
 
-  // 4. Create Sample Package / Bundle
+  // 5. Create Sample Package / Bundle
   await prisma.package.upsert({
     where: { slug: 'ultimate-developer-desk-bundle' },
     update: {},
