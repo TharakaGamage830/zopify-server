@@ -95,8 +95,10 @@ async function main() {
   });
 
   // 4. Create Sample Package / Bundle
-  await prisma.package.create({
-    data: {
+  await prisma.package.upsert({
+    where: { slug: 'ultimate-developer-desk-bundle' },
+    update: {},
+    create: {
       name: 'Ultimate Developer Desk Bundle',
       slug: 'ultimate-developer-desk-bundle',
       description: 'Includes the Mechanical Pro Keyboard, Thunderbolt 4 Cable, and Aluminum Laptop Riser.',
