@@ -18,6 +18,7 @@ import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard.js'
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { GetUser } from '../auth/decorators/get-user.decorator.js';
+import { UserRole } from '@prisma/client';
 import { ProductService } from './product.service.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
@@ -42,27 +43,31 @@ export class ProductController {
   @Get()
   @UseGuards(OptionalJwtAuthGuard)
   findAll(@Query() query: QueryProductDto, @GetUser() user: any) {
-    const isAdminOrStaff = user ? ['admin', 'staff'].includes(user.role) : false;
+    const isAdminOrStaff = user
+      ? [UserRole.super_admin, UserRole.admin, UserRole.staff, UserRole.catalog_manager, 'super_admin', 'admin', 'staff', 'catalog_manager'].includes(user.role)
+      : false;
     return this.productService.findAll(query, isAdminOrStaff);
   }
 
   @Get(':id')
   @UseGuards(OptionalJwtAuthGuard)
   findOne(@Param('id') id: string, @GetUser() user: any) {
-    const isAdminOrStaff = user ? ['admin', 'staff'].includes(user.role) : false;
+    const isAdminOrStaff = user
+      ? [UserRole.super_admin, UserRole.admin, UserRole.staff, UserRole.catalog_manager, 'super_admin', 'admin', 'staff', 'catalog_manager'].includes(user.role)
+      : false;
     return this.productService.findOne(id, isAdminOrStaff);
   }
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin', 'staff')
+  @Roles(UserRole.catalog_manager, UserRole.admin, UserRole.staff)
   create(@Body() dto: CreateProductDto) {
     return this.productService.create(dto);
   }
 
   @Post('upload')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin', 'staff')
+  @Roles(UserRole.catalog_manager, UserRole.admin, UserRole.staff)
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
@@ -78,14 +83,14 @@ export class ProductController {
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin', 'staff')
+  @Roles(UserRole.catalog_manager, UserRole.admin, UserRole.staff)
   update(@Param('id') id: string, @Body() dto: UpdateProductDto) {
     return this.productService.update(id, dto);
   }
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin', 'staff')
+  @Roles(UserRole.catalog_manager, UserRole.admin, UserRole.staff)
   remove(@Param('id') id: string) {
     return this.productService.remove(id);
   }

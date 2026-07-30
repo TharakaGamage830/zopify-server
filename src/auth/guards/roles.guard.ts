@@ -16,6 +16,17 @@ export class RolesGuard implements CanActivate {
       return true;
     }
     const { user } = context.switchToHttp().getRequest();
-    return user && requiredRoles.includes(user.role);
+    if (!user || !user.role) {
+      return false;
+    }
+
+    // Super Admin has full control over all protected endpoints
+    if (user.role === UserRole.super_admin || user.role === 'super_admin') {
+      return true;
+    }
+
+    return requiredRoles.some(
+      (role) => role === user.role || (role as string) === user.role,
+    );
   }
 }

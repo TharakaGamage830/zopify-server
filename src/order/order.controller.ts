@@ -3,6 +3,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { GetUser } from '../auth/decorators/get-user.decorator';
+import { UserRole } from '@prisma/client';
 import { OrderService } from './order.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
@@ -34,14 +35,14 @@ export class OrderController {
 
   @Patch(':id/status')
   @UseGuards(RolesGuard)
-  @Roles('admin', 'staff')
+  @Roles(UserRole.order_manager, UserRole.support_agent, UserRole.admin, UserRole.staff)
   updateStatus(@Param('id') orderId: string, @Body() dto: UpdateOrderStatusDto) {
     return this.orderService.updateStatus(orderId, dto);
   }
 
   @Patch(':id/payment')
   @UseGuards(RolesGuard)
-  @Roles('admin', 'staff')
+  @Roles(UserRole.order_manager, UserRole.admin, UserRole.staff)
   updatePaymentStatus(@Param('id') orderId: string, @Body() dto: UpdatePaymentStatusDto) {
     return this.orderService.updatePaymentStatus(orderId, dto);
   }

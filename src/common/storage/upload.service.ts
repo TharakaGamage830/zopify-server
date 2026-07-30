@@ -31,7 +31,7 @@ export class UploadService {
     private readonly prisma: PrismaService,
     private readonly r2Storage: R2StorageService,
     private readonly imageProcessing: ImageProcessingService,
-  ) {}
+  ) { }
 
   /**
    * Helper: returns true if Cloudflare R2 is configured and active.

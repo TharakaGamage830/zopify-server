@@ -109,7 +109,11 @@ export class ProductService {
   async findOne(id: string, isAdminOrStaff: boolean) {
     const product = await this.prisma.product.findUnique({
       where: { id },
-      include: { category: true },
+      include: {
+        category: true,
+        variants: { where: { isActive: true } },
+        optionGroups: true,
+      },
     });
 
     if (!product) {

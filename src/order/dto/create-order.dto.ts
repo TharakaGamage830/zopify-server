@@ -1,7 +1,7 @@
-import { IsNotEmpty, IsNumber, IsString, IsArray, ValidateNested, Min } from 'class-validator';
+import { IsNotEmpty, IsNumber, IsString, IsArray, ValidateNested, IsOptional, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
-class AddressDto {
+export class AddressDto {
   @IsString()
   @IsNotEmpty()
   line1: string;
@@ -19,10 +19,14 @@ class AddressDto {
   country: string;
 }
 
-class OrderItemDto {
+export class OrderItemDto {
   @IsString()
   @IsNotEmpty()
   productId: string;
+
+  @IsOptional()
+  @IsString()
+  variantId?: string;
 
   @IsNumber()
   @Min(1)
@@ -38,4 +42,24 @@ export class CreateOrderDto {
   @ValidateNested()
   @Type(() => AddressDto)
   shippingAddress: AddressDto;
+
+  @IsOptional()
+  @IsString()
+  couponCode?: string;
+
+  @IsOptional()
+  @IsString()
+  offerId?: string;
+
+  @IsOptional()
+  @IsNumber()
+  shippingFee?: number;
+
+  @IsOptional()
+  @IsNumber()
+  taxAmount?: number;
+
+  @IsOptional()
+  @IsString()
+  paymentMethod?: string;
 }
