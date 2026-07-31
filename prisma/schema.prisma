@@ -353,6 +353,21 @@ model Notification {
   @@map("notifications")
 }
 
+model Broadcast {
+  id                  String    @id @default(uuid()) @db.Uuid
+  title               String
+  message             String
+  type                String    @default("promo")
+  targetAudience      String    @default("all") @map("target_audience")
+  targetAudienceLabel String?   @map("target_audience_label")
+  scheduledAt         DateTime? @map("scheduled_at")
+  status              String    @default("sent")
+  recipientCount      Int       @default(0) @map("recipient_count")
+  createdAt           DateTime  @default(now()) @map("created_at")
+
+  @@map("broadcasts")
+}
+
 model LoyaltyAccount {
   id            String   @id @default(uuid()) @db.Uuid
   userId        String   @unique @map("user_id") @db.Uuid

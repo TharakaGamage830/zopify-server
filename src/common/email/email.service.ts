@@ -24,7 +24,7 @@ export class EmailService {
       });
       this.logger.log(`Email transporter configured: ${host}:${port}`);
     } else {
-      this.logger.warn('SMTP not configured — emails will be logged to console only');
+      this.logger.warn('SMTP not configured - emails will be logged to console only');
     }
   }
 
@@ -93,7 +93,7 @@ export class EmailService {
     orderId: string,
     totalAmount: number,
   ): Promise<boolean> {
-    const subject = `Order Confirmed — #${orderId.substring(0, 8).toUpperCase()}`;
+    const subject = `Order Confirmed - #${orderId.substring(0, 8).toUpperCase()}`;
     const html = `
       <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f7f7f7; border-radius: 12px; overflow: hidden;">
         <div style="background: linear-gradient(135deg, #059669 0%, #10b981 100%); padding: 40px 32px; text-align: center;">
@@ -250,7 +250,7 @@ export class EmailService {
    */
   async sendPaymentReceiptEmail(email: string, fullName: string, order: any): Promise<boolean> {
     const orderIdShort = order.id ? order.id.substring(0, 8).toUpperCase() : 'RECEIPT';
-    const subject = `Payment Receipt & Order Confirmation #${orderIdShort} — Zopify`;
+    const subject = `Payment Receipt & Order Confirmation #${orderIdShort} - Zopify`;
 
     const itemsHtml = (order.items || [])
       .map((item: any) => `

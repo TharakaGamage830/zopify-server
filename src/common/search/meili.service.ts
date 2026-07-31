@@ -48,7 +48,7 @@ export class MeiliService implements OnModuleInit {
       }
     } catch (e) {
       this.isAvailable = false;
-      this.logger.warn(`Meilisearch offline at ${this.host} — using SQL fallback for search`);
+      this.logger.warn(`Meilisearch offline at ${this.host} - using SQL fallback for search`);
     }
     return false;
   }

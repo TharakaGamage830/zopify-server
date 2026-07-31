@@ -37,6 +37,59 @@ export class NotificationService {
     });
   }
 
+  async getBroadcasts() {
+    return this.prisma.broadcast.findMany({
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async createBroadcast(dto: {
+    title: string;
+    message: string;
+    type?: string;
+    targetAudience?: string;
+    targetAudienceLabel?: string;
+    scheduledAt?: string;
+  }) {
+    const users = await this.prisma.user.findMany({
+      select: { id: true },
+    });
+
+    const recipientCount = users.length;
+
+    const broadcast = await this.prisma.broadcast.create({
+      data: {
+        title: dto.title,
+        message: dto.message,
+        type: dto.type || 'promo',
+        targetAudience: dto.targetAudience || 'all',
+        targetAudienceLabel: dto.targetAudienceLabel || `All Registered Users (${recipientCount} users)`,
+        scheduledAt: dto.scheduledAt ? new Date(dto.scheduledAt) : null,
+        status: dto.scheduledAt ? 'scheduled' : 'sent',
+        recipientCount,
+      },
+    });
+
+    // Create Notification records in database for all users
+    if (!dto.scheduledAt && users.length > 0) {
+      await this.prisma.notification.createMany({
+        data: users.map((u) => ({
+          userId: u.id,
+          type: (dto.type || 'promo').toUpperCase(),
+          message: `${dto.title}: ${dto.message}`,
+        })),
+      });
+    }
+
+    return broadcast;
+  }
+
+  async deleteBroadcast(id: string) {
+    return this.prisma.broadcast.delete({
+      where: { id },
+    });
+  }
+
   @OnEvent('user.registered')
   async handleUserRegistered(payload: { id: string; email: string; fullName: string }) {
     try {

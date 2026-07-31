@@ -77,7 +77,7 @@ export class PaymentsController {
 
   /**
    * POST /api/v1/payments/notify
-   * PayHere server-to-server callback. No auth guard — PayHere calls this directly.
+   * PayHere server-to-server callback. No auth guard - PayHere calls this directly.
    */
   @Post('notify')
   async handleNotify(@Body() payload: Record<string, any>) {
