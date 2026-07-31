@@ -34,6 +34,7 @@ import { ReviewModule } from './review/review.module';
 import { FavoriteModule } from './favorite/favorite.module';
 import { RefundModule } from './refund/refund.module';
 import { CmsModule } from './cms/cms.module';
+import { CurrencyModule } from './currency/currency.module';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { FeatureFlagGuard } from './common/guards/feature-flag.guard';
 
@@ -89,6 +90,7 @@ if (process.env.ENABLE_NOTIFICATION === 'true') {
     FavoriteModule,
     RefundModule,
     CmsModule,
+    CurrencyModule,
     ...optionalModules,
   ],
 

@@ -106,12 +106,12 @@ async function main() {
   // 3. Create Sample Products
   const prod1 = await prisma.product.upsert({
     where: { slug: 'mechanical-keyboard-pro' },
-    update: {},
+    update: { price: 45000.00 },
     create: {
       name: 'Zopify Mechanical Pro Keyboard',
       slug: 'mechanical-keyboard-pro',
       description: 'Ultra-responsive hot-swappable wireless mechanical keyboard with custom RGB backlighting and PBT keycaps.',
-      price: 149.99,
+      price: 45000.00,
       stockQuantity: 45,
       brand: 'Zopify',
       isActive: true,
@@ -122,12 +122,12 @@ async function main() {
 
   const prod2 = await prisma.product.upsert({
     where: { slug: 'thunderbolt-4-cable' },
-    update: {},
+    update: { price: 12000.00 },
     create: {
       name: 'Braided Thunderbolt 4 High-Speed Cable (2m)',
       slug: 'thunderbolt-4-cable',
       description: '40Gbps data transfer, 100W PD charging, 8K video output. Heavy-duty nylon braided sleeve.',
-      price: 39.99,
+      price: 12000.00,
       stockQuantity: 120,
       brand: 'Zopify',
       isActive: true,
@@ -138,12 +138,12 @@ async function main() {
 
   const prod3 = await prisma.product.upsert({
     where: { slug: 'ergonomic-laptop-stand' },
-    update: {},
+    update: { price: 18000.00 },
     create: {
       name: 'Aluminum Ergonomic Desk Laptop Riser',
       slug: 'ergonomic-laptop-stand',
       description: 'Adjustable height aircraft-grade aluminum stand designed for optimal ventilation and posture.',
-      price: 59.99,
+      price: 18000.00,
       stockQuantity: 80,
       brand: 'Zopify',
       isActive: true,
@@ -167,12 +167,12 @@ async function main() {
   // 5. Create Sample Package / Bundle
   await prisma.package.upsert({
     where: { slug: 'ultimate-developer-desk-bundle' },
-    update: {},
+    update: { price: 65000.00 },
     create: {
       name: 'Ultimate Developer Desk Bundle',
       slug: 'ultimate-developer-desk-bundle',
       description: 'Includes the Mechanical Pro Keyboard, Thunderbolt 4 Cable, and Aluminum Laptop Riser.',
-      price: 219.99,
+      price: 65000.00,
       images: JSON.stringify(['https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=600&auto=format&fit=crop&q=80']),
       isActive: true,
       products: {

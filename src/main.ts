@@ -72,8 +72,10 @@ async function bootstrap() {
     }),
   );
 
-  const port = process.env.PORT ?? 3000;
-  await app.listen(port);
+  const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+  await app.listen(port, '0.0.0.0');
+
+  const serverUrl = process.env.SERVER_URL || process.env.APP_URL || `http://localhost:${port}`;
 
   console.log('\n==================================================');
   console.log('🚀 Zopify Backend Server successfully started!');
@@ -102,8 +104,8 @@ async function bootstrap() {
     console.log('⚙️  Redis Service: DISABLED (ENABLE_NOTIFICATION is false)');
   }
 
-  console.log(`👉 Server running on: http://localhost:${port}`);
-  console.log(`👉 Health check link: http://localhost:${port}/health`);
+  console.log(`👉 Server running on: ${serverUrl}`);
+  console.log(`👉 Health check link: ${serverUrl}/health`);
   console.log('==================================================\n');
 }
 bootstrap();
