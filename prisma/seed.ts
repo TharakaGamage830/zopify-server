@@ -1,12 +1,65 @@
 import { PrismaClient, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { SEED_CATEGORIES, SEED_PRODUCTS } from './products.data.js';
 
 const prisma = new PrismaClient();
+
+export async function seedProductsAndCategories() {
+  console.log('Seeding categories and 100 products...');
+
+  // 1. Seed Categories
+  const categoryMap = new Map<string, string>();
+  for (const cat of SEED_CATEGORIES) {
+    const record = await prisma.category.upsert({
+      where: { slug: cat.slug },
+      update: { name: cat.name },
+      create: {
+        name: cat.name,
+        slug: cat.slug,
+      },
+    });
+    categoryMap.set(cat.slug, record.id);
+  }
+  console.log(`✅ Seeded ${categoryMap.size} product categories.`);
+
+  // 2. Seed 100 Products
+  let count = 0;
+  for (const prod of SEED_PRODUCTS) {
+    const categoryId = categoryMap.get(prod.categorySlug);
+    await prisma.product.upsert({
+      where: { slug: prod.slug },
+      update: {
+        name: prod.name,
+        description: prod.description,
+        price: prod.price,
+        stockQuantity: prod.stockQuantity,
+        brand: prod.brand,
+        categoryId,
+        images: JSON.stringify(prod.images),
+        isActive: true,
+      },
+      create: {
+        name: prod.name,
+        slug: prod.slug,
+        description: prod.description,
+        price: prod.price,
+        stockQuantity: prod.stockQuantity,
+        brand: prod.brand,
+        categoryId,
+        images: JSON.stringify(prod.images),
+        isActive: true,
+      },
+    });
+    count++;
+  }
+  console.log(`✅ Seeded ${count} products into database.`);
+  return { categories: categoryMap.size, products: count };
+}
 
 async function main() {
   console.log('Seeding Zopify database...');
 
-  // 1. Create Default Seed Users (Admins, Staff & Customers)
+  // Seed Admin Users
   const defaultPasswordHash = await bcrypt.hash('password123', 10);
 
   const adminUser = await prisma.user.upsert({
@@ -41,22 +94,6 @@ async function main() {
     },
   });
 
-  const supportAgent = await prisma.user.upsert({
-    where: { email: 'support@zopify.com' },
-    update: {
-      passwordHash: defaultPasswordHash,
-      role: 'support_agent' as UserRole,
-      isActive: true,
-    },
-    create: {
-      email: 'support@zopify.com',
-      fullName: 'Support Agent',
-      passwordHash: defaultPasswordHash,
-      role: 'support_agent' as UserRole,
-      isActive: true,
-    },
-  });
-
   const demoCustomer = await prisma.user.upsert({
     where: { email: 'customer@zopify.com' },
     update: {
@@ -73,86 +110,12 @@ async function main() {
     },
   });
 
-  console.log(`Seeded users: Admin (${adminUser.email}), Catalog (${catalogManager.email}), Support (${supportAgent.email}), Customer (${demoCustomer.email})`);
+  console.log(`Seeded users: Admin (${adminUser.email}), Catalog (${catalogManager.email}), Customer (${demoCustomer.email})`);
 
-  // 2. Create Default Categories
-  const categoryCables = await prisma.category.upsert({
-    where: { slug: 'cables' },
-    update: {},
-    create: {
-      name: 'High-Speed Cables',
-      slug: 'cables',
-    },
-  });
+  // Seed Categories & 100 Products
+  await seedProductsAndCategories();
 
-  const categoryPeripherals = await prisma.category.upsert({
-    where: { slug: 'peripherals' },
-    update: {},
-    create: {
-      name: 'Keyboards & Peripherals',
-      slug: 'peripherals',
-    },
-  });
-
-  const categoryErgonomics = await prisma.category.upsert({
-    where: { slug: 'ergonomics' },
-    update: {},
-    create: {
-      name: 'Desk Ergonomics',
-      slug: 'ergonomics',
-    },
-  });
-
-  // 3. Create Sample Products
-  const prod1 = await prisma.product.upsert({
-    where: { slug: 'mechanical-keyboard-pro' },
-    update: { price: 45000.00 },
-    create: {
-      name: 'Zopify Mechanical Pro Keyboard',
-      slug: 'mechanical-keyboard-pro',
-      description: 'Ultra-responsive hot-swappable wireless mechanical keyboard with custom RGB backlighting and PBT keycaps.',
-      price: 45000.00,
-      stockQuantity: 45,
-      brand: 'Zopify',
-      isActive: true,
-      categoryId: categoryPeripherals.id,
-      images: JSON.stringify(['https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=600&auto=format&fit=crop&q=80']),
-    },
-  });
-
-  const prod2 = await prisma.product.upsert({
-    where: { slug: 'thunderbolt-4-cable' },
-    update: { price: 12000.00 },
-    create: {
-      name: 'Braided Thunderbolt 4 High-Speed Cable (2m)',
-      slug: 'thunderbolt-4-cable',
-      description: '40Gbps data transfer, 100W PD charging, 8K video output. Heavy-duty nylon braided sleeve.',
-      price: 12000.00,
-      stockQuantity: 120,
-      brand: 'Zopify',
-      isActive: true,
-      categoryId: categoryCables.id,
-      images: JSON.stringify(['https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=600&auto=format&fit=crop&q=80']),
-    },
-  });
-
-  const prod3 = await prisma.product.upsert({
-    where: { slug: 'ergonomic-laptop-stand' },
-    update: { price: 18000.00 },
-    create: {
-      name: 'Aluminum Ergonomic Desk Laptop Riser',
-      slug: 'ergonomic-laptop-stand',
-      description: 'Adjustable height aircraft-grade aluminum stand designed for optimal ventilation and posture.',
-      price: 18000.00,
-      stockQuantity: 80,
-      brand: 'Zopify',
-      isActive: true,
-      categoryId: categoryErgonomics.id,
-      images: JSON.stringify(['https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=600&auto=format&fit=crop&q=80']),
-    },
-  });
-
-  // 4. Create Sample Banner
+  // Create Sample Banner
   await prisma.banner.create({
     data: {
       title: 'Upgrade Your Developer Workstation with 20% Off',
@@ -164,35 +127,16 @@ async function main() {
     },
   });
 
-  // 5. Create Sample Package / Bundle
-  await prisma.package.upsert({
-    where: { slug: 'ultimate-developer-desk-bundle' },
-    update: { price: 65000.00 },
-    create: {
-      name: 'Ultimate Developer Desk Bundle',
-      slug: 'ultimate-developer-desk-bundle',
-      description: 'Includes the Mechanical Pro Keyboard, Thunderbolt 4 Cable, and Aluminum Laptop Riser.',
-      price: 65000.00,
-      images: JSON.stringify(['https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=600&auto=format&fit=crop&q=80']),
-      isActive: true,
-      products: {
-        create: [
-          { productId: prod1.id, quantity: 1 },
-          { productId: prod2.id, quantity: 1 },
-          { productId: prod3.id, quantity: 1 },
-        ],
-      },
-    },
-  });
-
-  console.log('Seeding completed successfully!');
+  console.log('🎉 Seeding completed successfully!');
 }
 
-main()
-  .catch((e) => {
-    console.error('Seeding failed:', e);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+if (process.argv[1] && process.argv[1].endsWith('seed.ts')) {
+  main()
+    .catch((e) => {
+      console.error('Seeding failed:', e);
+      process.exit(1);
+    })
+    .finally(async () => {
+      await prisma.$disconnect();
+    });
+}

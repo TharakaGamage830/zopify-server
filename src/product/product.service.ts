@@ -233,4 +233,58 @@ export class ProductService {
   async uploadImage(file: any, productSlug?: string) {
     return this.uploadService.uploadProductImage(file, productSlug);
   }
+
+  async seed100() {
+    const { SEED_CATEGORIES, SEED_PRODUCTS } = await import('../../prisma/products.data.js');
+
+    const categoryMap = new Map<string, string>();
+    for (const cat of SEED_CATEGORIES) {
+      const record = await this.prisma.category.upsert({
+        where: { slug: cat.slug },
+        update: { name: cat.name },
+        create: {
+          name: cat.name,
+          slug: cat.slug,
+        },
+      });
+      categoryMap.set(cat.slug, record.id);
+    }
+
+    let count = 0;
+    for (const prod of SEED_PRODUCTS) {
+      const categoryId = categoryMap.get(prod.categorySlug);
+      const created = await this.prisma.product.upsert({
+        where: { slug: prod.slug },
+        update: {
+          name: prod.name,
+          description: prod.description,
+          price: new Prisma.Decimal(prod.price),
+          stockQuantity: prod.stockQuantity,
+          brand: prod.brand,
+          categoryId,
+          images: JSON.stringify(prod.images),
+          isActive: true,
+        },
+        create: {
+          name: prod.name,
+          slug: prod.slug,
+          description: prod.description,
+          price: new Prisma.Decimal(prod.price),
+          stockQuantity: prod.stockQuantity,
+          brand: prod.brand,
+          categoryId,
+          images: JSON.stringify(prod.images),
+          isActive: true,
+        },
+      });
+      await this.meili.syncProduct(created);
+      count++;
+    }
+
+    return {
+      message: `Successfully seeded ${count} products across ${categoryMap.size} categories!`,
+      totalCategories: categoryMap.size,
+      totalProducts: count,
+    };
+  }
 }

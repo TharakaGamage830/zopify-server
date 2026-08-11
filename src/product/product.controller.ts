@@ -58,6 +58,11 @@ export class ProductController {
     return this.productService.findOne(id, isAdminOrStaff);
   }
 
+  @Post('seed-100')
+  seed100() {
+    return this.productService.seed100();
+  }
+
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.catalog_manager, UserRole.admin, UserRole.staff)
