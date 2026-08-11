@@ -59,7 +59,10 @@ async function bootstrap() {
 
 
   // Serve static upload directory for product images and avatars
-  const uploadsDir = path.resolve(process.cwd(), 'uploads');
+  const customUploadsDir = process.env.LOCAL_UPLOADS_DIR || 'uploads';
+  const uploadsDir = path.isAbsolute(customUploadsDir)
+    ? customUploadsDir
+    : path.resolve(process.cwd(), customUploadsDir);
   if (!fs.existsSync(uploadsDir)) {
     fs.mkdirSync(uploadsDir, { recursive: true });
   }

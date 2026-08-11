@@ -2,13 +2,14 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { R2StorageService } from './r2-storage.service.js';
+import { CloudinaryStorageService } from './cloudinary-storage.service.js';
 import { UploadService } from './upload.service.js';
 import * as fs from 'fs';
 import * as path from 'path';
 
 export interface OrphanScanReport {
   timestamp: Date;
-  storageBackend: 'Cloudflare R2' | 'Local Disk';
+  storageBackend: 'Cloudflare R2' | 'Cloudinary' | 'Local Disk';
   totalObjectsInStorage: number;
   totalReferencedUrls: number;
   totalOrphanedObjects: number;
@@ -23,6 +24,7 @@ export class OrphanCleanupService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly r2Storage: R2StorageService,
+    private readonly cloudinaryStorage: CloudinaryStorageService,
     private readonly uploadService: UploadService,
   ) {}
 
@@ -46,7 +48,10 @@ export class OrphanCleanupService {
    * Scan storage backend for files that are no longer referenced anywhere in PostgreSQL database.
    */
   async scanOrphans(): Promise<OrphanScanReport> {
-    const isR2 = this.uploadService.isR2Active();
+    const engine = this.uploadService.getActiveStorageEngine();
+    let storageBackend: 'Cloudflare R2' | 'Cloudinary' | 'Local Disk' = 'Local Disk';
+    if (engine === 'r2') storageBackend = 'Cloudflare R2';
+    else if (engine === 'cloudinary') storageBackend = 'Cloudinary';
 
     // 1. Gather all referenced URLs from Database
     const referencedKeys = new Set<string>();
@@ -122,13 +127,15 @@ export class OrphanCleanupService {
     // 2. Fetch objects from actual storage
     const storageObjects: { key: string; size: number }[] = [];
 
-    if (isR2) {
+    if (engine === 'r2') {
       const r2Objects = await this.r2Storage.listAllObjects();
       for (const obj of r2Objects) {
         storageObjects.push({ key: obj.key, size: obj.size });
       }
+    } else if (engine === 'cloudinary') {
+      // Cloudinary objects are managed directly; DB reference audit handles cleanup
     } else {
-      const uploadsDir = path.resolve(process.cwd(), 'uploads');
+      const uploadsDir = this.uploadService.getUploadsDir();
       const scanDir = (dir: string, base: string = '') => {
         if (!fs.existsSync(dir)) return;
         const entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -159,7 +166,7 @@ export class OrphanCleanupService {
 
     return {
       timestamp: new Date(),
-      storageBackend: isR2 ? 'Cloudflare R2' : 'Local Disk',
+      storageBackend,
       totalObjectsInStorage: storageObjects.length,
       totalReferencedUrls: referencedKeys.size,
       totalOrphanedObjects: orphanedKeys.length,
@@ -172,7 +179,7 @@ export class OrphanCleanupService {
    * Delete specified orphaned keys or run a scan and delete all orphans.
    */
   async deleteOrphans(specificKeys?: string[]): Promise<{ deletedCount: number; freedBytes: number }> {
-    const isR2 = this.uploadService.isR2Active();
+    const engine = this.uploadService.getActiveStorageEngine();
     let keysToDelete: { key: string; size: number }[] = [];
 
     if (specificKeys && specificKeys.length > 0) {
@@ -192,10 +199,12 @@ export class OrphanCleanupService {
       freedBytes += item.size;
     }
 
-    if (isR2) {
+    if (engine === 'r2') {
       await this.r2Storage.deleteMultiple(rawKeys);
+    } else if (engine === 'cloudinary') {
+      await this.cloudinaryStorage.deleteMultiple(rawKeys);
     } else {
-      const uploadsDir = path.resolve(process.cwd(), 'uploads');
+      const uploadsDir = this.uploadService.getUploadsDir();
       for (const key of rawKeys) {
         try {
           const fullPath = path.join(uploadsDir, key);

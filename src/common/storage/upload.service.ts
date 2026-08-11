@@ -2,6 +2,7 @@ import { Injectable, BadRequestException, InternalServerErrorException, Logger }
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { R2StorageService } from './r2-storage.service.js';
+import { CloudinaryStorageService } from './cloudinary-storage.service.js';
 import { ImageProcessingService } from './image-processing.service.js';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -30,6 +31,7 @@ export class UploadService {
     private readonly config: ConfigService,
     private readonly prisma: PrismaService,
     private readonly r2Storage: R2StorageService,
+    private readonly cloudinaryStorage: CloudinaryStorageService,
     private readonly imageProcessing: ImageProcessingService,
   ) { }
 
@@ -41,22 +43,62 @@ export class UploadService {
   }
 
   /**
-   * Helper: assert storage availability. In production, requires R2.
+   * Helper: returns true if Cloudinary is configured and active.
+   */
+  isCloudinaryActive(): boolean {
+    return this.cloudinaryStorage.isConfigured();
+  }
+
+  /**
+   * Evaluates active storage provider:
+   * 1. Checks STORAGE_PROVIDER env variable for explicit selection ('r2', 'cloudinary', 'local')
+   * 2. If 'auto' or unset, falls back to automatic priority: R2 -> Cloudinary -> Local
+   */
+  getActiveStorageEngine(): 'r2' | 'cloudinary' | 'local' {
+    const forcedProvider = (this.config.get<string>('STORAGE_PROVIDER') || 'auto').toLowerCase().trim();
+
+    if (forcedProvider === 'r2' || forcedProvider === 's3') {
+      if (this.isR2Active()) return 'r2';
+      this.logger.warn('STORAGE_PROVIDER is set to "r2", but R2 keys are missing. Falling back...');
+    } else if (forcedProvider === 'cloudinary') {
+      if (this.isCloudinaryActive()) return 'cloudinary';
+      this.logger.warn('STORAGE_PROVIDER is set to "cloudinary", but Cloudinary keys are missing. Falling back...');
+    } else if (forcedProvider === 'local') {
+      return 'local';
+    }
+
+    // Default Automatic Priority Fallback Sequence
+    if (this.isR2Active()) return 'r2';
+    if (this.isCloudinaryActive()) return 'cloudinary';
+    return 'local';
+  }
+
+  /**
+   * Helper: assert storage availability. In production, requires R2 or Cloudinary.
    */
   private checkStorageAvailable() {
     const isProd = this.config.get<string>('NODE_ENV') === 'production';
-    if (isProd && !this.isR2Active()) {
+    const engine = this.getActiveStorageEngine();
+    if (isProd && engine === 'local') {
       throw new InternalServerErrorException(
-        'Cloudflare R2 storage is not configured or reachable. Fallback to local storage is disabled in production.',
+        'Neither Cloudflare R2 nor Cloudinary storage is configured. Fallback to local storage is disabled in production.',
       );
     }
+  }
+
+  /**
+   * Helper: get configured local uploads directory (supports absolute or relative paths from ENV).
+   */
+  getUploadsDir(): string {
+    const customDir = this.config.get<string>('LOCAL_UPLOADS_DIR') || 'uploads';
+    return path.isAbsolute(customDir) ? customDir : path.resolve(process.cwd(), customDir);
   }
 
   /**
    * Helper: save file buffer locally in uploads directory.
    */
   private saveLocal(relativeKey: string, buffer: Buffer): string {
-    const uploadsDir = path.resolve(process.cwd(), 'uploads');
+    const uploadsDir = this.getUploadsDir();
     const fullDest = path.join(uploadsDir, relativeKey);
     const dirName = path.dirname(fullDest);
 
@@ -66,7 +108,6 @@ export class UploadService {
 
     fs.writeFileSync(fullDest, buffer);
     const baseUrl = this.config.get<string>('APP_URL') || 'http://localhost:3000';
-    // Format: http://localhost:3000/uploads/products/slug/uuid.webp
     return `${baseUrl}/uploads/${relativeKey.replace(/\\/g, '/')}`;
   }
 
@@ -75,7 +116,7 @@ export class UploadService {
    */
   private deleteLocal(relativeKey: string) {
     try {
-      const uploadsDir = path.resolve(process.cwd(), 'uploads');
+      const uploadsDir = this.getUploadsDir();
       const fullDest = path.join(uploadsDir, relativeKey);
       if (fs.existsSync(fullDest)) {
         fs.unlinkSync(fullDest);
@@ -86,7 +127,7 @@ export class UploadService {
   }
 
   /**
-   * Extract storage key from a URL (works for both R2 public URLs and local APP_URL).
+   * Extract storage key / publicId from a URL (works for R2 public URLs, Cloudinary URLs, and local APP_URL).
    */
   extractKeyFromUrl(url: string): string | null {
     if (!url) return null;
@@ -102,9 +143,16 @@ export class UploadService {
       return url.replace(localPrefix, '');
     }
 
-    // Fallback URL path extraction (e.g. /uploads/products/...)
     if (url.includes('/uploads/')) {
       return url.split('/uploads/')[1];
+    }
+
+    // Cloudinary URL format: https://res.cloudinary.com/<cloud_name>/image/upload/v12345/products/slug/uuid.webp
+    if (url.includes('cloudinary.com')) {
+      const match = url.match(/\/upload\/(?:v\d+\/)?(.+)$/);
+      if (match) {
+        return match[1];
+      }
     }
 
     return null;
@@ -167,16 +215,25 @@ export class UploadService {
 
     let fullUrl = '';
     let thumbUrl = '';
+    const engine = this.getActiveStorageEngine();
     const uploadedKeys: string[] = [];
     const writtenLocalKeys: string[] = [];
 
     try {
-      if (this.isR2Active()) {
+      if (engine === 'r2') {
         const fullResult = await this.r2Storage.uploadWithKey(full, fullKey, 'image/webp');
         uploadedKeys.push(fullKey);
         fullUrl = fullResult.url;
 
         const thumbResult = await this.r2Storage.uploadWithKey(thumbnail, thumbKey, 'image/webp');
+        uploadedKeys.push(thumbKey);
+        thumbUrl = thumbResult.url;
+      } else if (engine === 'cloudinary') {
+        const fullResult = await this.cloudinaryStorage.uploadWithKey(full, fullKey);
+        uploadedKeys.push(fullKey);
+        fullUrl = fullResult.url;
+
+        const thumbResult = await this.cloudinaryStorage.uploadWithKey(thumbnail, thumbKey);
         uploadedKeys.push(thumbKey);
         thumbUrl = thumbResult.url;
       } else {
@@ -210,7 +267,8 @@ export class UploadService {
       // Atomic Rollback on failure
       this.logger.error(`Product image upload failed. Rolling back created storage objects...`, error);
       if (uploadedKeys.length > 0) {
-        await this.r2Storage.deleteMultiple(uploadedKeys);
+        if (engine === 'r2') await this.r2Storage.deleteMultiple(uploadedKeys);
+        else if (engine === 'cloudinary') await this.cloudinaryStorage.deleteMultiple(uploadedKeys);
       }
       for (const localKey of writtenLocalKeys) {
         this.deleteLocal(localKey);
@@ -256,12 +314,14 @@ export class UploadService {
     const key = `${folder}/${uuid}.webp`;
 
     let url = '';
-    let isR2 = false;
+    const engine = this.getActiveStorageEngine();
 
     try {
-      if (this.isR2Active()) {
-        isR2 = true;
+      if (engine === 'r2') {
         const res = await this.r2Storage.uploadWithKey(avatarBuffer, key, 'image/webp');
+        url = res.url;
+      } else if (engine === 'cloudinary') {
+        const res = await this.cloudinaryStorage.uploadWithKey(avatarBuffer, key);
         url = res.url;
       } else {
         url = this.saveLocal(key, avatarBuffer);
@@ -284,7 +344,8 @@ export class UploadService {
         sizeBytes: avatarBuffer.length,
       };
     } catch (error) {
-      if (isR2) await this.r2Storage.delete(key);
+      if (engine === 'r2') await this.r2Storage.delete(key);
+      else if (engine === 'cloudinary') await this.cloudinaryStorage.delete(key);
       else this.deleteLocal(key);
       throw new BadRequestException(`Failed to upload avatar: ${error.message}`);
     }
@@ -326,12 +387,14 @@ export class UploadService {
     const key = `categories/${folderSlug}/${uuid}.webp`;
 
     let url = '';
-    let isR2 = false;
+    const engine = this.getActiveStorageEngine();
 
     try {
-      if (this.isR2Active()) {
-        isR2 = true;
+      if (engine === 'r2') {
         const res = await this.r2Storage.uploadWithKey(categoryBuffer, key, 'image/webp');
+        url = res.url;
+      } else if (engine === 'cloudinary') {
+        const res = await this.cloudinaryStorage.uploadWithKey(categoryBuffer, key);
         url = res.url;
       } else {
         url = this.saveLocal(key, categoryBuffer);
@@ -354,7 +417,8 @@ export class UploadService {
         sizeBytes: categoryBuffer.length,
       };
     } catch (error) {
-      if (isR2) await this.r2Storage.delete(key);
+      if (engine === 'r2') await this.r2Storage.delete(key);
+      else if (engine === 'cloudinary') await this.cloudinaryStorage.delete(key);
       else this.deleteLocal(key);
       throw new BadRequestException(`Failed to upload category image: ${error.message}`);
     }
@@ -395,8 +459,12 @@ export class UploadService {
       }
 
       for (const key of keysToDelete) {
-        if (this.isR2Active()) {
+        if (url.includes('cloudinary.com')) {
+          await this.cloudinaryStorage.delete(key);
+        } else if (this.isR2Active()) {
           await this.r2Storage.delete(key);
+        } else if (this.isCloudinaryActive()) {
+          await this.cloudinaryStorage.delete(key);
         } else {
           this.deleteLocal(key);
         }
@@ -407,8 +475,12 @@ export class UploadService {
     // Direct deletion if not tracked in ImageHash
     const key = this.extractKeyFromUrl(url);
     if (key) {
-      if (this.isR2Active()) {
+      if (url.includes('cloudinary.com')) {
+        await this.cloudinaryStorage.delete(key);
+      } else if (this.isR2Active()) {
         await this.r2Storage.delete(key);
+      } else if (this.isCloudinaryActive()) {
+        await this.cloudinaryStorage.delete(key);
       } else {
         this.deleteLocal(key);
       }
